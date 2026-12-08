@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
@@ -59,7 +58,8 @@ type EventItem = {
   createdAt: string;
 };
 
-export default function ParcelDetailPage() {
+// The real page content. It uses useParams(), so it must live inside <Suspense>.
+function ParcelDetailContent() {
   // Only customers can access this page
   const { ready } = useRequireRole("customer");
 
@@ -153,12 +153,8 @@ export default function ParcelDetailPage() {
   return (
     <div className="min-h-screen bg-slate-50 p-6 md:p-10">
       <div className="max-w-2xl mx-auto space-y-6">
-
         {/* Back link */}
-        <Link
-          href="/customer/parcels"
-          className="text-sm text-slate-500"
-        >
+        <Link href="/customer/parcels" className="text-sm text-slate-500">
           ← My parcels
         </Link>
 
@@ -166,9 +162,7 @@ export default function ParcelDetailPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between gap-3">
-              <CardTitle className="font-mono">
-                {parcel.trackingId}
-              </CardTitle>
+              <CardTitle className="font-mono">{parcel.trackingId}</CardTitle>
 
               <StatusBadge status={parcel.status} />
             </div>
@@ -176,22 +170,18 @@ export default function ParcelDetailPage() {
 
           <CardContent className="space-y-2 text-sm">
             <div>
-              Route: {parcel.originBranchId?.name} →
+              Route: {parcel.originBranchId?.name} →{" "}
               {parcel.destinationBranchId?.name}
             </div>
 
-            <div>
-              Now at: {parcel.currentBranchId?.name || "Not updated"}
-            </div>
+            <div>Now at: {parcel.currentBranchId?.name || "Not updated"}</div>
 
             <div>
               Weight: {parcel.weightKg} kg
               {parcel.description ? ` · ${parcel.description}` : ""}
             </div>
 
-            <div>
-              Delivery charge: ৳{parcel.deliveryCharge}
-            </div>
+            <div>Delivery charge: ৳{parcel.deliveryCharge}</div>
 
             <div>
               Payment: {parcel.paymentType} (
@@ -199,17 +189,13 @@ export default function ParcelDetailPage() {
             </div>
 
             {parcel.paymentType === "COD" && (
-              <div>
-                Receiver pays on delivery: ৳{parcel.codAmountDue}
-              </div>
+              <div>Receiver pays on delivery: ৳{parcel.codAmountDue}</div>
             )}
 
             {parcel.estimatedDeliveryDate && (
               <div>
                 Estimated delivery:{" "}
-                {new Date(
-                  parcel.estimatedDeliveryDate
-                ).toLocaleDateString()}
+                {new Date(parcel.estimatedDeliveryDate).toLocaleDateString()}
               </div>
             )}
 
@@ -229,7 +215,6 @@ export default function ParcelDetailPage() {
 
         {/* Sender and Receiver */}
         <div className="grid gap-4 sm:grid-cols-2">
-
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Sender</CardTitle>
@@ -251,12 +236,9 @@ export default function ParcelDetailPage() {
               <div>{parcel.receiver.name}</div>
               <div>{parcel.receiver.phone}</div>
               <div>{parcel.receiver.address}</div>
-              {parcel.receiver.area && (
-                <div>{parcel.receiver.area}</div>
-              )}
+              {parcel.receiver.area && <div>{parcel.receiver.area}</div>}
             </CardContent>
           </Card>
-
         </div>
 
         {/* Tracking timeline */}
@@ -267,36 +249,38 @@ export default function ParcelDetailPage() {
 
           <CardContent>
             {events.length === 0 ? (
-              <p className="text-sm text-slate-500">
-                No tracking events yet.
-              </p>
+              <p className="text-sm text-slate-500">No tracking events yet.</p>
             ) : (
               <ol className="space-y-4 border-l-2 border-slate-200 pl-4">
                 {events.map((ev) => (
                   <li key={ev._id} className="relative">
-
                     <span className="absolute -left-[22px] top-1 h-3 w-3 rounded-full bg-emerald-600" />
 
                     <div className="font-semibold text-sm">
                       {ev.status.replaceAll("_", " ")}
                     </div>
 
-                    <div className="text-sm text-slate-600">
-                      {ev.note}
-                    </div>
+                    <div className="text-sm text-slate-600">{ev.note}</div>
 
                     <div className="text-xs text-slate-400">
                       {new Date(ev.createdAt).toLocaleString()}
                     </div>
-
                   </li>
                 ))}
               </ol>
             )}
           </CardContent>
         </Card>
-
       </div>
     </div>
+  );
+}
+
+// The exported page is just the Suspense wrapper, which fixes the build error.
+export default function ParcelDetailPage() {
+  return (
+    <Suspense fallback={<div className="p-10 text-center">Loading...</div>}>
+      <ParcelDetailContent />
+    </Suspense>
   );
 }

@@ -12,7 +12,7 @@ export function useRequireRole(role: string) {
   const myRole = (session?.user as { role?: string } | undefined)?.role;
 
   useEffect(() => {
-    if (isPending) return; // still checking, wait
+    if (isPending) return ; // still checking, wait
     if (!session) router.push("/login");
     else if (myRole !== role) router.push("/dashboard");
   }, [isPending, session, myRole, role, router]);
