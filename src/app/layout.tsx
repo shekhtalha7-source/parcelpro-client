@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
-import { Toaster } from "@/components/ui/sonner";
-
-const inter = Inter({ subsets: ["latin"] });
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 
 export const metadata: Metadata = {
-  title: "ParcelPro — Bangla Express Courier",
-  description: "Online Courier Management Platform",
+  title: "ParcelPro | Courier & Parcel Delivery",
+  description: "Book parcels online, pay online or on delivery, and track every step.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={inter.className}>
-        {children}
-        <Toaster richColors position="top-right" />
+      <body className="flex min-h-screen flex-col bg-slate-50 text-slate-900 antialiased">
+        <Navbar />
+        <main className="flex-1">{children}</main>
+        <Footer />
+        <Toaster richColors position="top-center" />
       </body>
     </html>
   );
