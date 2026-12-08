@@ -14,10 +14,13 @@ const db = client.db();
 
 
 export const auth = betterAuth({
-
-    baseURL: process.env.BETTER_AUTH_URL,
-trustedOrigins: [process.env.BETTER_AUTH_URL || "http://localhost:3000"],
-
+  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
+  trustedOrigins: [
+    "http://localhost:3000",
+    ...(process.env.BETTER_AUTH_URL
+      ? [process.env.BETTER_AUTH_URL.replace(/\/$/, "")]
+      : []),
+  ],
 
   database: mongodbAdapter(db, { client }),
   emailAndPassword: { enabled: true },

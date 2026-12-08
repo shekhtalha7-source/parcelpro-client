@@ -80,17 +80,31 @@ export default function DashboardPage() {
           <CardHeader>
             <CardTitle>Quick Menu</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-wrap gap-3">
-            <Button  variant="outline">
-              <Link href="/calculator">Delivery Fee Calculator</Link>
-            </Button>
+        <CardContent className="flex flex-wrap gap-3">
+  {/* সবার জন্য */}
+  <Button  variant="outline">
+    <Link href="/fee-calculator">Delivery Fee Calculator</Link>
+  </Button>
 
-            {session.user.role === "admin" && (
-              <Button  className="bg-emerald-600 hover:bg-emerald-700">
-                <Link href="/admin/branches">Manage Branches (Admin)</Link>
-              </Button>
-            )}
-          </CardContent>
+  {/* শুধু customer-এর জন্য */}
+  {session.user.role === "customer" && (
+    <>
+      <Button >
+        <Link href="/customer/book">Book a parcel</Link>
+      </Button>
+      <Button  variant="outline">
+        <Link href="/customer/parcels">My parcels</Link>
+      </Button>
+    </>
+  )}
+
+  {/* শুধু admin-এর জন্য */}
+  {session.user.role === "admin" && (
+    <Button  className="bg-emerald-600 hover:bg-emerald-700">
+      <Link href="/admin/branches">Manage Branches (Admin)</Link>
+    </Button>
+  )}
+</CardContent>
         </Card>
       </div>
     </div>
