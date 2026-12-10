@@ -23,7 +23,26 @@ export const auth = betterAuth({
   ],
 
   database: mongodbAdapter(db, { client }),
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+  enabled: true,
+  revokeSessionsOnPasswordReset: true,
+
+  sendResetPassword: async ({ user, url }) => {
+    if (process.env.NODE_ENV === "development") {
+      console.log("Password reset link:");
+      console.log(`Email: ${user.email}`);
+      console.log(url);
+    }
+  },
+},
+
+socialProviders: {
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID!,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+  },
+},
+
   user: {
     additionalFields: {
       role: { type: "string", required: false, defaultValue: "customer", input: false },

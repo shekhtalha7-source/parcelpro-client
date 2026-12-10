@@ -1,102 +1,305 @@
-"use client"; // runs in the browser (we use state and effects)
+"use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import axios from "axios";
+
 import { authClient } from "@/lib/auth-client";
 import api from "@/lib/api";
+
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import axios from "axios";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
+type Branch = {
+  _id: string;
+  code: string;
+  name: string;
+  division: string;
+  district: string;
+  isActive: boolean;
+};
 
-type Branch = { _id: string; code: string; name: string; division: string; district: string; isActive: boolean };
+const initialForm = {
+  code: "",
+  name: "",
+  division: "Dhaka",
+  district: "Dhaka",
+};
 
 export default function AdminBranchesPage() {
   const router = useRouter();
-  const { data: session, isPending } = authClient.useSession(); // who is logged in?
-  const [branches, setBranches] = useState<Branch[]>([]); // the list we show
-  const [form, setForm] = useState({ code: "", name: "", division: "Dhaka", district: "Dhaka" }); // the add form
+  const { data: session, isPending } = authClient.useSession();
 
-  // load all branches from Express (api.ts adds the JWT token automatically)
-  const load = useCallback(async () => {
-    try {
-      const res = await api.get("/api/admin/branches");
-      setBranches(res.data.branches);
-    } catch {
-      toast.error("Could not load branches");
-    }
-  }, []);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [form, setForm] = useState(initialForm);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [reload, setReload] = useState(0);
 
-  // not logged in -> /login. logged in but not admin -> /dashboard. admin -> load data.
+  // Check login, admin role, and load branches
   useEffect(() => {
-  if (isPending) return;
+    if (isPending) return;
 
-  if (!session) {
-    router.push("/login");
-  } else if (session.user.role !== "admin") {
-    router.push("/dashboard");
-  } else {
-    Promise.resolve().then(load);
-  }
-}, [isPending, session, router, load]);
+    if (!session) {
+      router.replace("/login");
+      return;
+    }
 
-  async function addBranch(e: React.FormEvent) {
-    e.preventDefault(); // stop page reload
+    if (session.user.role !== "admin") {
+      router.replace("/dashboard");
+      return;
+    }
+
+    async function loadBranches() {
+      try {
+        const res = await api.get("/api/admin/branches");
+        setBranches(res.data.branches ?? []);
+      } catch (error) {
+        if (axios.isAxiosError(error)) {
+          toast.error(
+            error.response?.data?.message || "Could not load branches"
+          );
+        } else {
+          toast.error("Something went wrong");
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    void loadBranches();
+  }, [isPending, session, router, reload]);
+
+  // Create or update branch
+  async function saveBranch(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    setSaving(true);
+
     try {
-      await api.post("/api/admin/branches", form);
-      toast.success("Branch added");
-      setForm({ ...form, code: "", name: "" }); // clear the typed text
-      load(); // refresh the list
-      
-    }  catch {
-  toast.error("Failed"); // show the server's message
+      if (editingId) {
+        await api.patch(`/api/admin/branches/${editingId}`, form);
+        toast.success("Branch updated successfully");
+      } else {
+        await api.post("/api/admin/branches", form);
+        toast.success("Branch created successfully");
+      }
+
+      setForm(initialForm);
+      setEditingId(null);
+      setReload((n) => n + 1); // Refresh list
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        toast.error(
+          error.response?.data?.message || "Failed to save branch"
+        );
+      } else {
+        toast.error("Something went wrong");
+      }
+    } finally {
+      setSaving(false);
     }
   }
 
-  async function toggle(b: Branch) {
+  // Select branch for editing
+  function editBranch(branch: Branch) {
+    setEditingId(branch._id);
+
+    setForm({
+      code: branch.code,
+      name: branch.name,
+      division: branch.division,
+      district: branch.district,
+    });
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // Cancel editing
+  function cancelEdit() {
+    setEditingId(null);
+    setForm(initialForm);
+  }
+
+  // Activate or deactivate branch
+  async function toggleBranch(branch: Branch) {
     try {
-      await api.patch(`/api/admin/branches/${b._id}`, { isActive: !b.isActive }); // flip active/inactive
-      load();
-    } catch {
-  toast.error("Failed");
+      await api.patch(`/api/admin/branches/${branch._id}`, {
+        isActive: !branch.isActive,
+      });
+
+      toast.success(
+        branch.isActive ? "Branch deactivated" : "Branch activated"
+      );
+
+      setReload((n) => n + 1); // Refresh list
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        toast.error(
+          error.response?.data?.message || "Failed to update branch"
+        );
+      } else {
+        toast.error("Something went wrong");
+      }
     }
   }
 
-  if (isPending || !session) return <div className="p-10 text-center">Loading...</div>;
+  if (isPending || !session) {
+    return <div className="p-10 text-center">Loading...</div>;
+  }
+
+  if (session.user.role !== "admin") {
+    return <div className="p-10 text-center">Checking permission...</div>;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 p-6 md:p-10">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <h1 className="text-2xl font-bold">Branches</h1>
+      <div className="mx-auto max-w-3xl space-y-6">
 
+        <h1 className="text-2xl font-bold">Branch Management</h1>
+
+        {/* Create / Edit Form */}
         <Card>
-          <CardHeader><CardTitle>Add branch</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>
+              {editingId ? "Edit Branch" : "Add New Branch"}
+            </CardTitle>
+          </CardHeader>
+
           <CardContent>
-            <form onSubmit={addBranch} className="grid gap-3 sm:grid-cols-2">
-              <div><Label>Code (unique)</Label><Input required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="DHK-03" /></div>
-              <div><Label>Name</Label><Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-              <div><Label>Division</Label><Input required value={form.division} onChange={(e) => setForm({ ...form, division: e.target.value })} /></div>
-              <div><Label>District</Label><Input required value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} /></div>
-              <Button type="submit" className="sm:col-span-2">Add branch</Button>
+            <form onSubmit={saveBranch} className="grid gap-3 sm:grid-cols-2">
+
+              <div>
+                <Label>Branch Code</Label>
+                <Input
+                  required
+                  value={form.code}
+                  onChange={(e) =>
+                    setForm({ ...form, code: e.target.value.toUpperCase() })
+                  }
+                  placeholder="DHK-03"
+                />
+              </div>
+
+              <div>
+                <Label>Branch Name</Label>
+                <Input
+                  required
+                  value={form.name}
+                  onChange={(e) =>
+                    setForm({ ...form, name: e.target.value })
+                  }
+                  placeholder="Dhaka New Branch"
+                />
+              </div>
+
+              <div>
+                <Label>Division</Label>
+                <Input
+                  required
+                  value={form.division}
+                  onChange={(e) =>
+                    setForm({ ...form, division: e.target.value })
+                  }
+                />
+              </div>
+
+              <div>
+                <Label>District</Label>
+                <Input
+                  required
+                  value={form.district}
+                  onChange={(e) =>
+                    setForm({ ...form, district: e.target.value })
+                  }
+                />
+              </div>
+
+              <Button type="submit" disabled={saving}>
+                {saving
+                  ? "Saving..."
+                  : editingId
+                    ? "Update Branch"
+                    : "Add Branch"}
+              </Button>
+
+              {editingId && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={cancelEdit}
+                >
+                  Cancel Edit
+                </Button>
+              )}
             </form>
           </CardContent>
         </Card>
 
-        <div className="space-y-2">
-          {branches.map((b) => (
-            <Card key={b._id}>
-              <CardContent className="flex items-center justify-between gap-3 py-3">
+        {/* Branch List */}
+        <div className="space-y-3">
+          <h2 className="text-lg font-semibold">All Branches</h2>
+
+          {loading && <p>Loading branches...</p>}
+
+          {!loading && branches.length === 0 && (
+            <p className="text-sm text-slate-500">
+              No branches found.
+            </p>
+          )}
+
+          {branches.map((branch) => (
+            <Card key={branch._id}>
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
+
                 <div>
-                  <div className="font-semibold">{b.name} <span className="text-slate-400">({b.code})</span></div>
-                  <div className="text-sm text-slate-500">{b.district}, {b.division}</div>
+                  <div className="font-semibold">
+                    {branch.name} ({branch.code})
+                  </div>
+
+                  <div className="text-sm text-slate-500">
+                    {branch.district}, {branch.division}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Badge className={b.isActive ? "bg-emerald-600" : "bg-slate-400"}>{b.isActive ? "Active" : "Inactive"}</Badge>
-                  <Button size="sm" variant="outline" onClick={() => toggle(b)}>{b.isActive ? "Deactivate" : "Activate"}</Button>
+
+                <div className="flex flex-wrap items-center gap-2">
+
+                  <Badge
+                    className={
+                      branch.isActive
+                        ? "bg-emerald-600"
+                        : "bg-slate-400"
+                    }
+                  >
+                    {branch.isActive ? "Active" : "Inactive"}
+                  </Badge>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => editBranch(branch)}
+                  >
+                    Edit
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => toggleBranch(branch)}
+                  >
+                    {branch.isActive ? "Deactivate" : "Activate"}
+                  </Button>
+
                 </div>
               </CardContent>
             </Card>

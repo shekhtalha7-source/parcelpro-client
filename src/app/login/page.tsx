@@ -15,33 +15,45 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  
 
-  const handleLogin = async (e: React.FormEvent) => {
+
+   // Email and password login
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
 
-    const result = await authClient.signIn.email({
-      email: email,
-      password: password,
-    });
+    try {
+      const result = await authClient.signIn.email({
+        email,
+        password,
+      });
 
-    setLoading(false);
+      if (result.error) {
+        toast.error(result.error.message || "Wrong email or password");
+        return;
+      }
 
-    if (result.error) {
-      toast.error(result.error.message || "Wrong email or password");
-      return;
+      toast.success("Logged in successfully!");
+      router.push("/dashboard");
+    } catch {
+      toast.error("Login failed. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    toast.success("Logged in successfully!");
-    router.push("/dashboard");
   };
+
+
+  
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
       <Card className="w-full max-w-md shadow-lg">
         <CardHeader>
           <CardTitle className="text-2xl">Log In</CardTitle>
-          <CardDescription>Access your ParcelPro account</CardDescription>
+          <CardDescription>
+            Access your ParcelPro account
+          </CardDescription>
         </CardHeader>
 
         <form onSubmit={handleLogin}>
@@ -66,16 +78,48 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
               />
+
+              <div className="mt-2 text-right">
+                <Link
+                  href="/forgot-password"
+                  className="text-sm text-emerald-600 underline"
+                >
+                  Forgot Password?
+                </Link>
+              </div>
             </div>
           </CardContent>
 
           <CardFooter className="flex flex-col gap-3 pt-4">
-            <Button type="submit" disabled={loading} className="w-full bg-emerald-600 hover:bg-emerald-700">
+            <Button
+              type="submit"
+              disabled={loading }
+              className="w-full bg-emerald-600 hover:bg-emerald-700"
+            >
               {loading ? "Signing in..." : "Log In"}
             </Button>
+
+            <div className="relative w-full">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-white px-2 text-muted-foreground">
+                  Or continue with
+                </span>
+              </div>
+            </div>
+
+            
+
             <p className="text-sm text-muted-foreground">
               New here?{" "}
-              <Link href="/register" className="text-emerald-600 underline">Create an account</Link>
+              <Link
+                href="/register"
+                className="text-emerald-600 underline"
+              >
+                Create an account
+              </Link>
             </p>
           </CardFooter>
         </form>

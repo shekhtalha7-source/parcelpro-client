@@ -1,23 +1,23 @@
+
 import axios from "axios";
 import { authClient } from "./auth-client";
 
-// ১. Express সার্ভারের মূল ঠিকানা সেট করা
+// Create Axios instance
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000",
   withCredentials: true,
 });
 
-// ২. প্রতিটি রিকোয়েস্ট পাঠানোর ঠিক আগে JWT টোকেন জুড়ে দেওয়া
+// Add JWT token before every request
 api.interceptors.request.use(async (config) => {
   try {
-    const response = await authClient.token();
-    const token = response.data?.token;
+    const { data, error } = await authClient.token();
 
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+    if (!error && data?.token) {
+      config.headers.set("Authorization", `Bearer ${data.token}`);
     }
   } catch {
-    // ইউজার লগইন না থাকলে কোনো সমস্যা নেই, টোকেন ছাড়াই পাবলিক রিকোয়েস্ট যাবে
+    // No token: public API requests can still continue
   }
 
   return config;

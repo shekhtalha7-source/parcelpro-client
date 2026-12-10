@@ -19,6 +19,7 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   // ২. সাবমিট বাটনে ক্লিক করলে যা হবে
   const handleRegister = async (e: React.FormEvent) => {
@@ -42,6 +43,27 @@ export default function RegisterPage() {
     toast.success("Account created successfully!");
     router.push("/dashboard"); // সফল হলে ড্যাশবোর্ডে নিয়ে যাও
   };
+
+  // Google login
+  const handleGoogleLogin = async () => {
+    setGoogleLoading(true);
+
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/dashboard",
+      });
+
+      if (error) {
+        toast.error(error.message || "Google login failed");
+        setGoogleLoading(false);
+      }
+    } catch {
+      toast.error("Could not connect to Google");
+      setGoogleLoading(false);
+    }
+  };
+
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
@@ -95,6 +117,20 @@ export default function RegisterPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 8 characters"
               />
+            </div>
+
+            <div>
+              
+              <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={loading || googleLoading}
+              onClick={handleGoogleLogin}
+            >
+              {googleLoading ? "Connecting..." : "Continue with Google"}
+            </Button>
+            
             </div>
           </CardContent>
 
