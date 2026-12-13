@@ -1,10 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+
+// the map runs only in the browser (Leaflet needs "window")
+const BranchMap = dynamic(() => import("../components/branches/BranchMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-80 items-center justify-center rounded-lg bg-slate-100 text-sm text-slate-500">
+      Loading map...
+    </div>
+  ),
+});
 
 type Branch = {
   _id: string;
@@ -14,17 +25,19 @@ type Branch = {
   district: string;
   area?: string;
   address?: string;
+  lat?: number;
+  lng?: number;
 };
 
 export default function BranchesPage() {
-  const [input, setInput] = useState(""); // what the user is typing
-  const [q, setQ] = useState(""); // the search that was submitted
+  const [input, setInput] = useState("");
+  const [q, setQ] = useState("");
   const [branches, setBranches] = useState<Branch[]>([]);
-  const [loadedQ, setLoadedQ] = useState<string | null>(null); // which search has finished loading
+  const [loadedQ, setLoadedQ] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    let ignore = false; // becomes true if this effect is replaced by a newer one
+    let ignore = false;
 
     api
       .get("/api/branches", { params: { q: q || undefined } })
@@ -47,7 +60,7 @@ export default function BranchesPage() {
     };
   }, [q]);
 
-  const loading = loadedQ !== q; // calculated, not stored
+  const loading = loadedQ !== q;
 
   function search(e: React.FormEvent) {
     e.preventDefault();
@@ -69,6 +82,8 @@ export default function BranchesPage() {
         </form>
 
         {error && <div className="text-sm text-red-600">{error}</div>}
+
+        {branches.length > 0 && <BranchMap branches={branches} />}
 
         {loading ? (
           <div className="text-center text-slate-500">Loading...</div>
