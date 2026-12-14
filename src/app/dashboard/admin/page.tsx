@@ -42,7 +42,7 @@ export default function AdminDashboardPage() {
     {
       title: "Branch Management",
       description: "Create, update and manage ParcelPro branches.",
-      href: "/admin/branches",
+      href: "/dashboard/admin/branches",
       label: "Manage Branches",
     },
     {

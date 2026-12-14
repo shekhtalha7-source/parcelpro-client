@@ -88,7 +88,7 @@ export default function DashboardLayout({
     },
     {
       title: "Manage Branches",
-      href: "/admin/branches",
+      href: "/dashboard/admin/branches",
       roles: ["admin"],
     },
     {
@@ -96,6 +96,11 @@ export default function DashboardLayout({
       href: "/fee-calculator",
       roles: ["admin", "customer", "operator"],
     },
+    {
+  title: "Operator Management",
+  href: "/dashboard/admin/operators",
+  roles: ["admin"],
+},
   ];
 
   const visibleMenuItems = role
