@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -14,9 +13,17 @@ interface DashboardLayoutProps {
   children: ReactNode;
 }
 
-export default function DashboardLayout({
-  children,
-}: DashboardLayoutProps) {
+// Loading screen (used for both Suspense and the session check)
+function DashboardLoading() {
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <p className="text-slate-500">Loading dashboard...</p>
+    </div>
+  );
+}
+
+// The real layout. It uses usePathname(), so it must live inside <Suspense>.
+function DashboardShell({ children }: DashboardLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -45,11 +52,7 @@ export default function DashboardLayout({
 
   // Loading screen
   if (isPending || !session) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-slate-500">Loading dashboard...</p>
-      </div>
-    );
+    return <DashboardLoading />;
   }
 
   const role = session.user.role;
@@ -67,10 +70,10 @@ export default function DashboardLayout({
       roles: ["admin"],
     },
     {
-  title: "Customer Dashboard",
-  href: "/dashboard/customer/parcels",
-  roles: ["customer"],
-},
+      title: "Customer Dashboard",
+      href: "/dashboard/customer/parcels",
+      roles: ["customer"],
+    },
     {
       title: "Operator Dashboard",
       href: "/dashboard/operator",
@@ -82,10 +85,10 @@ export default function DashboardLayout({
       roles: ["customer"],
     },
     {
-  title: "My Parcels",
-  href: "/dashboard/customer/parcels",
-  roles: ["customer"],
-},
+      title: "My Parcels",
+      href: "/dashboard/customer/parcels",
+      roles: ["customer"],
+    },
     {
       title: "Manage Branches",
       href: "/dashboard/admin/branches",
@@ -97,41 +100,36 @@ export default function DashboardLayout({
       roles: ["admin", "customer", "operator"],
     },
     {
-  title: "Operator Management",
-  href: "/dashboard/admin/operators",
-  roles: ["admin"],
-},
+      title: "Operator Management",
+      href: "/dashboard/admin/operators",
+      roles: ["admin"],
+    },
   ];
 
   const visibleMenuItems = role
-  ? menuItems.filter((item) => item.roles.includes(role))
-  : [];
-  
+    ? menuItems.filter((item) => item.roles.includes(role))
+    : [];
+
   return (
     <div className="min-h-screen bg-slate-100">
-
       {/* Mobile Header */}
       <header className="flex items-center justify-between border-b bg-white px-5 py-4 lg:hidden">
         <Link href="/dashboard" className="text-xl font-bold">
           ParcelPro
         </Link>
 
-        <Button
-          variant="outline"
-          onClick={() => setMenuOpen(!menuOpen)}
-        >
+        <Button variant="outline" onClick={() => setMenuOpen(!menuOpen)}>
           {menuOpen ? "Close" : "Menu"}
         </Button>
       </header>
 
       <div className="flex min-h-screen">
-
         {/* Sidebar */}
         <aside
           className={`
             fixed inset-y-0 left-0 z-40 w-64 border-r bg-white p-5
             transition-transform duration-200
-            lg:static lg:translate-x-0
+            lg:relative lg:translate-x-0
             ${menuOpen ? "translate-x-0" : "-translate-x-full"}
           `}
         >
@@ -145,13 +143,9 @@ export default function DashboardLayout({
 
           {/* User Information */}
           <div className="mb-8 rounded-lg bg-slate-100 p-3">
-            <p className="font-semibold text-slate-800">
-              {session.user.name}
-            </p>
+            <p className="font-semibold text-slate-800">{session.user.name}</p>
 
-            <p className="mt-1 text-xs uppercase text-blue-600">
-              {role}
-            </p>
+            <p className="mt-1 text-xs uppercase text-blue-600">{role}</p>
           </div>
 
           {/* Navigation */}
@@ -198,7 +192,6 @@ export default function DashboardLayout({
 
         {/* Main Content */}
         <main className="min-w-0 flex-1">
-
           {/* Desktop Header */}
           <header className="hidden items-center justify-between border-b bg-white px-8 py-5 lg:flex">
             <div>
@@ -212,23 +205,25 @@ export default function DashboardLayout({
             </div>
 
             <div className="text-right">
-              <p className="font-medium text-slate-800">
-                {session.user.name}
-              </p>
+              <p className="font-medium text-slate-800">{session.user.name}</p>
 
-              <p className="text-xs uppercase text-blue-600">
-                {role}
-              </p>
+              <p className="text-xs uppercase text-blue-600">{role}</p>
             </div>
           </header>
 
           {/* Current Page */}
-          <div className="p-5 md:p-8">
-            {children}
-          </div>
-
+          <div className="p-5 md:p-8">{children}</div>
         </main>
       </div>
     </div>
+  );
+}
+
+// The exported layout is the Suspense wrapper, which fixes the build error.
+export default function DashboardLayout({ children }: DashboardLayoutProps) {
+  return (
+    <Suspense fallback={<DashboardLoading />}>
+      <DashboardShell>{children}</DashboardShell>
+    </Suspense>
   );
 }
