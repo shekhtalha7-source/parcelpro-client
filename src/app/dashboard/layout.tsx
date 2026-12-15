@@ -63,14 +63,14 @@ export default function DashboardLayout({
     },
     {
       title: "Admin Dashboard",
-      href: "/admin/branches",
+      href: "/dashboard/admin",
       roles: ["admin"],
     },
     {
-      title: "Customer Dashboard",
-      href: "/customer/parcels",
-      roles: ["customer"],
-    },
+  title: "Customer Dashboard",
+  href: "/dashboard/customer/parcels",
+  roles: ["customer"],
+},
     {
       title: "Operator Dashboard",
       href: "/dashboard/operator",
@@ -78,14 +78,14 @@ export default function DashboardLayout({
     },
     {
       title: "Book a Parcel",
-      href: "/customer/book",
+      href: "/dashboard/customer/book",
       roles: ["customer"],
     },
     {
-      title: "My Parcels",
-      href: "/customer/parcels",
-      roles: ["customer"],
-    },
+  title: "My Parcels",
+  href: "/dashboard/customer/parcels",
+  roles: ["customer"],
+},
     {
       title: "Manage Branches",
       href: "/dashboard/admin/branches",
