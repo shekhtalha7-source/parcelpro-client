@@ -23,8 +23,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+
+// import { Button } from "@/components/ui/button";
 
 
 
@@ -35,6 +43,14 @@ interface Customer {
   phone?: string;
   role: string;
   status: "active" | "suspended" | "deactivated";
+}
+
+interface Branch {
+  _id: string;
+  name: string;
+  code: string;
+  district: string;
+  isActive: boolean;
 }
 
 interface Pagination {
@@ -71,12 +87,26 @@ export default function AdminCustomersPage() {
 
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
-// Dialog 
+
+  // Dialog 
 
 const [statusDialog, setStatusDialog] = useState<{
   customer: Customer;
   status: "active" | "suspended";
 } | null>(null);
+
+// branches
+
+const [branches, setBranches] = useState<Branch[]>([]);
+
+const [selectedBranchId, setSelectedBranchId] =
+  useState("");
+
+const [roleDialogCustomer, setRoleDialogCustomer] =
+  useState<Customer | null>(null);
+
+const [roleLoading, setRoleLoading] = useState(false);
+
 
   // 6. Admin permission check
   useEffect(() => {
@@ -133,6 +163,31 @@ const [statusDialog, setStatusDialog] = useState<{
     searchTerm,
   ]);
 
+  // 7. Load branches from backend
+
+  useEffect(() => {
+  if (isPending || !session || session.user.role !== "admin") {
+    return;
+  }
+
+  const loadBranches = async () => {
+    try {
+      const response = await api.get("/api/admin/branches");
+
+      const activeBranches: Branch[] = (
+        response.data.branches || []
+      ).filter((branch: Branch) => branch.isActive);
+
+      setBranches(activeBranches);
+    } catch (error) {
+      console.error("Failed to load branches:", error);
+      setMessage("Failed to load branches");
+    }
+  };
+
+  loadBranches();
+}, [session, isPending]);
+
   // 8. Search customers
   const handleSearch = () => {
     setPagination((previous) => ({
@@ -143,7 +198,7 @@ const [statusDialog, setStatusDialog] = useState<{
     setSearchTerm(searchInput.trim());
   };
 
-  // 9. Suspend or reactivate customer
+  // 9. Suspend or reactivate customer function
   const handleStatusChange = async (
     customer: Customer,
     status: "active" | "suspended"
@@ -185,6 +240,57 @@ const [statusDialog, setStatusDialog] = useState<{
       );
     }
   };
+
+  // 9. role changing function
+
+const handleRoleChange = async () => {
+  if (!roleDialogCustomer || !selectedBranchId) {
+    setMessage("Please select a branch");
+    return;
+  }
+
+  try {
+    setRoleLoading(true);
+    setMessage("");
+
+    await api.patch(
+      `/api/admin/users/${roleDialogCustomer._id}/role`,
+      {
+        role: "operator",
+        branchId: selectedBranchId,
+      }
+    );
+
+    setMessage(
+      `${roleDialogCustomer.name} is now an operator`
+    );
+
+    // Remove this user from the customer list
+    setCustomers((previous) =>
+      previous.filter(
+        (customer) =>
+          customer._id !== roleDialogCustomer._id
+      )
+    );
+
+    setPagination((previous) => ({
+      ...previous,
+      total: Math.max(0, previous.total - 1),
+    }));
+
+    setRoleDialogCustomer(null);
+    setSelectedBranchId("");
+  } catch (error) {
+    setMessage(
+      error instanceof Error
+        ? error.message
+        : "Failed to change user role"
+    );
+  } finally {
+    setRoleLoading(false);
+  }
+};
+
 
   // 10. Loading screen
   if (isPending || loading) {
@@ -305,23 +411,28 @@ const [statusDialog, setStatusDialog] = useState<{
 
                     {customer.status === "active" ? (
                       <button
-                        onClick={() =>
-                          handleStatusChange(customer, "suspended")
-                        }
+                      onClick={() => setStatusDialog({ customer, status: "suspended" })}
                         className="rounded-lg bg-red-600 px-3 py-2 text-sm text-white"
                       >
                         Suspend
                       </button>
                     ) : customer.status === "suspended" ? (
                       <button
-                        onClick={() =>
-                          handleStatusChange(customer, "active")
-                        }
+                       onClick={() => setStatusDialog({ customer, status: "active" })}
                         className="rounded-lg bg-green-600 px-3 py-2 text-sm text-white"
                       >
                         Reactivate
                       </button>
                     ) : null}
+                    <Button
+  variant="outline"
+  onClick={() => {
+    setRoleDialogCustomer(customer);
+    setSelectedBranchId("");
+  }}
+>
+  Make Operator
+</Button>
                   </div>
                 </div>
               </div>
@@ -503,6 +614,100 @@ const [statusDialog, setStatusDialog] = useState<{
     </AlertDialogFooter>
   </AlertDialogContent>
 </AlertDialog>
+
+
+{/* Assign Operator Dialog */}
+<Dialog
+  open={!!roleDialogCustomer}
+  onOpenChange={(open) => {
+    if (!open) {
+      setRoleDialogCustomer(null);
+      setSelectedBranchId("");
+    }
+  }}
+>
+  <DialogContent>
+    <DialogHeader>
+      <DialogTitle>Assign Operator</DialogTitle>
+
+      <DialogDescription>
+        Select a branch for this customer.
+      </DialogDescription>
+    </DialogHeader>
+
+    {roleDialogCustomer && (
+      <div className="space-y-4">
+        <div>
+          <p className="text-sm font-medium">
+            Customer Name
+          </p>
+
+          <p className="text-sm text-slate-500">
+            {roleDialogCustomer.name}
+          </p>
+        </div>
+
+        <div>
+          <p className="mb-2 text-sm font-medium">
+            Select Branch
+          </p>
+
+          <Select
+            value={selectedBranchId}
+            onValueChange={(value) => setSelectedBranchId(value ?? "")}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Choose a branch" />
+            </SelectTrigger>
+
+            <SelectContent>
+              {branches.map((branch) => (
+                <SelectItem
+                  key={branch._id}
+                  value={branch._id}
+                >
+                  {branch.name} - {branch.district}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {branches.length === 0 && (
+            <p className="mt-2 text-sm text-red-600">
+              No active branches available.
+            </p>
+          )}
+        </div>
+
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            disabled={roleLoading}
+            onClick={() => {
+              setRoleDialogCustomer(null);
+              setSelectedBranchId("");
+            }}
+          >
+            Cancel
+          </Button>
+
+          <Button
+            disabled={
+              !selectedBranchId ||
+              roleLoading
+            }
+            onClick={handleRoleChange}
+          >
+            {roleLoading
+              ? "Assigning..."
+              : "Confirm Assignment"}
+          </Button>
+        </div>
+      </div>
+    )}
+  </DialogContent>
+</Dialog>
+
    </div>
   );
 }

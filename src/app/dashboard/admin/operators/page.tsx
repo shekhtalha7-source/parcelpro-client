@@ -5,6 +5,13 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import api from "@/lib/api";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface Customer {
   _id: string;
@@ -44,7 +51,14 @@ export default function AdminOperatorsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+// state of Transfer Branch Feature
+  const [selectedOperator, setSelectedOperator] =
+  useState<Operator | null>(null);
 
+const [selectedTransferBranch, setSelectedTransferBranch] =
+  useState("");
+
+const [transferLoading, setTransferLoading] = useState(false);
   // 1. Check Admin permission
   useEffect(() => {
     if (isPending) return;
@@ -188,8 +202,49 @@ export default function AdminOperatorsPage() {
       );
     }
   };
+// 6. Transfer operator to another branch
+const handleTransferBranch = async () => {
+  if (!selectedOperator || !selectedTransferBranch) {
+    setMessage("Please select a new branch.");
+    return;
+  }
 
-  // 6. Reload lists after an update
+  if (selectedOperator.branchId === selectedTransferBranch) {
+    setMessage("Operator is already assigned to this branch.");
+    return;
+  }
+
+  try {
+    setTransferLoading(true);
+    setMessage("");
+
+    await api.patch(
+      `/api/admin/users/${selectedOperator._id}/role`,
+      {
+        role: "operator",
+        branchId: selectedTransferBranch,
+      }
+    );
+
+    setMessage(
+      `${selectedOperator.name} transferred successfully!`
+    );
+
+    setSelectedOperator(null);
+    setSelectedTransferBranch("");
+
+    await refreshData();
+  } catch (error) {
+    setMessage(
+      error instanceof Error
+        ? error.message
+        : "Failed to transfer operator"
+    );
+  } finally {
+    setTransferLoading(false);
+  }
+};
+  // 7. Reload lists after an update
   const refreshData = async () => {
     const [customerResponse, operatorResponse] = await Promise.all([
       api.get("/api/admin/customers"),
@@ -361,22 +416,148 @@ export default function AdminOperatorsPage() {
                     </button>
                   ) : null}
 
-                  {operator.status === "active" && (
-                    <button
-                      onClick={() =>
-                        handleConvertToCustomer(operator._id)
-                      }
-                      className="rounded-lg border px-4 py-2 text-sm"
-                    >
-                      Convert to Customer
-                    </button>
-                  )}
+                {operator.status === "active" && (
+  <>
+    <button
+      onClick={() => {
+        setSelectedOperator(operator);
+        setSelectedTransferBranch("");
+        setMessage("");
+      }}
+      className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white"
+    >
+      Transfer Branch
+    </button>
+
+    <button
+      onClick={() => handleConvertToCustomer(operator._id)}
+      className="rounded-lg border px-4 py-2 text-sm"
+    >
+      Convert to Customer
+    </button>
+  </>
+)}
                 </div>
               </div>
             ))}
           </div>
         )}
       </section>
+      {/* Transfer Branch Dialog */}
+<Dialog
+  open={!!selectedOperator}
+  onOpenChange={(open) => {
+    if (!open && !transferLoading) {
+      setSelectedOperator(null);
+      setSelectedTransferBranch("");
+    }
+  }}
+>
+  <DialogContent>
+    <DialogHeader>
+      <DialogTitle>Transfer Operator Branch</DialogTitle>
+
+      <DialogDescription>
+        Select a new branch for this operator.
+      </DialogDescription>
+    </DialogHeader>
+
+    {selectedOperator && (
+      <div className="space-y-4">
+
+        {/* Operator Information */}
+        <div>
+          <p className="text-sm font-medium">
+            Operator Name
+          </p>
+
+          <p className="text-sm text-slate-500">
+            {selectedOperator.name}
+          </p>
+        </div>
+
+        {/* Current Branch */}
+        <div>
+          <p className="text-sm font-medium">
+            Current Branch
+          </p>
+
+          <p className="text-sm text-slate-500">
+            {getBranchName(selectedOperator.branchId)}
+          </p>
+        </div>
+
+        {/* New Branch */}
+        <div>
+          <label className="mb-2 block text-sm font-medium">
+            Select New Branch
+          </label>
+
+          <select
+            value={selectedTransferBranch}
+            onChange={(e) =>
+              setSelectedTransferBranch(e.target.value)
+            }
+            className="w-full rounded-lg border p-3"
+          >
+            <option value="">Choose a new branch</option>
+
+            {branches
+              .filter(
+                (branch) =>
+                  branch._id !== selectedOperator.branchId
+              )
+              .map((branch) => (
+                <option key={branch._id} value={branch._id}>
+                  {branch.name} — {branch.district}
+                </option>
+              ))}
+          </select>
+
+          {branches.filter(
+            (branch) =>
+              branch._id !== selectedOperator.branchId
+          ).length === 0 && (
+            <p className="mt-2 text-sm text-red-600">
+              No other active branches available.
+            </p>
+          )}
+        </div>
+
+        {/* Actions */}
+        <div className="flex justify-end gap-2">
+
+          <button
+            type="button"
+            disabled={transferLoading}
+            onClick={() => {
+              setSelectedOperator(null);
+              setSelectedTransferBranch("");
+            }}
+            className="rounded-lg border px-4 py-2 text-sm"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            disabled={
+              transferLoading ||
+              !selectedTransferBranch
+            }
+            onClick={handleTransferBranch}
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white disabled:opacity-50"
+          >
+            {transferLoading
+              ? "Transferring..."
+              : "Confirm Transfer"}
+          </button>
+
+        </div>
+      </div>
+    )}
+  </DialogContent>
+</Dialog>
     </div>
   );
 }
