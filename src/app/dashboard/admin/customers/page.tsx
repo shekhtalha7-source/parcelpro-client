@@ -5,6 +5,28 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import api from "@/lib/api";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+import { Button } from "@/components/ui/button";
+
+
 
 interface Customer {
   _id: string;
@@ -49,6 +71,12 @@ export default function AdminCustomersPage() {
 
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
+// Dialog 
+
+const [statusDialog, setStatusDialog] = useState<{
+  customer: Customer;
+  status: "active" | "suspended";
+} | null>(null);
 
   // 6. Admin permission check
   useEffect(() => {
@@ -338,45 +366,146 @@ export default function AdminCustomersPage() {
       </section>
 
       {/* Customer Details */}
-      {selectedCustomer && (
-        <section className="rounded-xl border bg-white p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold">
-              Customer Details
-            </h2>
+      {/* {selectedCustomer && (
+    //     <section className="rounded-xl border bg-white p-5">
+    //       <div className="flex items-center justify-between">
+    //         <h2 className="text-xl font-semibold">
+    //           Customer Details
+    //         </h2>
 
-            <button
-              onClick={() => setSelectedCustomer(null)}
-              className="rounded-lg border px-3 py-2"
-            >
-              Close
-            </button>
-          </div>
+    //         <button
+    //           onClick={() => setSelectedCustomer(null)}
+    //           className="rounded-lg border px-3 py-2"
+    //         >
+    //           Close
+    //         </button>
+    //       </div>
 
-          <div className="mt-4 space-y-2 text-sm">
-            <p>
-              <strong>Name:</strong> {selectedCustomer.name}
-            </p>
+    //       <div className="mt-4 space-y-2 text-sm">
+    //         <p>
+    //           <strong>Name:</strong> {selectedCustomer.name}
+    //         </p>
 
-            <p>
-              <strong>Email:</strong> {selectedCustomer.email}
-            </p>
+    //         <p>
+    //           <strong>Email:</strong> {selectedCustomer.email}
+    //         </p>
 
-            <p>
-              <strong>Phone:</strong>{" "}
-              {selectedCustomer.phone || "Not provided"}
-            </p>
+    //         <p>
+    //           <strong>Phone:</strong>{" "}
+    //           {selectedCustomer.phone || "Not provided"}
+    //         </p>
 
-            <p>
-              <strong>Role:</strong> {selectedCustomer.role}
-            </p>
+    //         <p>
+    //           <strong>Role:</strong> {selectedCustomer.role}
+    //         </p>
 
-            <p>
-              <strong>Status:</strong> {selectedCustomer.status}
-            </p>
-          </div>
-        </section>
-      )}
-    </div>
+    //         <p>
+    //           <strong>Status:</strong> {selectedCustomer.status}
+    //         </p>
+    //       </div>
+    //     </section>
+    //   )}
+    // </div>
+
+
+  ); */}
+  {/* Customer Details Dialog */}
+<Dialog
+  open={!!selectedCustomer}
+  onOpenChange={(open) => {
+    if (!open) setSelectedCustomer(null);
+  }}
+>
+  <DialogContent>
+    <DialogHeader>
+      <DialogTitle>Customer Details</DialogTitle>
+
+      <DialogDescription>
+        View customer account information.
+      </DialogDescription>
+    </DialogHeader>
+
+    {selectedCustomer && (
+      <div className="space-y-3 text-sm">
+        <p>
+          <strong>Name:</strong> {selectedCustomer.name}
+        </p>
+
+        <p>
+          <strong>Email:</strong> {selectedCustomer.email}
+        </p>
+
+        <p>
+          <strong>Phone:</strong>{" "}
+          {selectedCustomer.phone || "Not provided"}
+        </p>
+
+        <p>
+          <strong>Role:</strong> {selectedCustomer.role}
+        </p>
+
+        <p>
+          <strong>Status:</strong> {selectedCustomer.status}
+        </p>
+      </div>
+    )}
+  </DialogContent>
+</Dialog>
+
+
+{/* Suspend / Reactivate Confirmation */}
+<AlertDialog
+  open={!!statusDialog}
+  onOpenChange={(open) => {
+    if (!open) setStatusDialog(null);
+  }}
+>
+  <AlertDialogContent>
+    <AlertDialogHeader>
+      <AlertDialogTitle>
+        {statusDialog?.status === "suspended"
+          ? "Suspend Customer?"
+          : "Reactivate Customer?"}
+      </AlertDialogTitle>
+
+      <AlertDialogDescription>
+        Are you sure you want to{" "}
+        {statusDialog?.status}{" "}
+        {statusDialog?.customer.name}?
+      </AlertDialogDescription>
+    </AlertDialogHeader>
+
+    <AlertDialogFooter>
+      <AlertDialogCancel>
+        Cancel
+      </AlertDialogCancel>
+
+      <AlertDialogAction
+        disabled={!statusDialog}
+        onClick={async (event) => {
+          event.preventDefault();
+
+          if (!statusDialog) return;
+
+          await handleStatusChange(
+            statusDialog.customer,
+            statusDialog.status
+          );
+        }}
+        className={
+          statusDialog?.status === "suspended"
+            ? "bg-red-600 hover:bg-red-700"
+            : "bg-green-600 hover:bg-green-700"
+        }
+      >
+        Confirm
+      </AlertDialogAction>
+    </AlertDialogFooter>
+  </AlertDialogContent>
+</AlertDialog>
+   </div>
   );
 }
+
+
+
