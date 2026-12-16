@@ -161,85 +161,89 @@ useEffect(() => {
   };
 }, [session, isPending, router, fetchParcelData]);
 
-  // 7. Common action handler
-  const handleAction = async (
-    action: string,
-    successMessage: string,
-    body?: object
-  ) => {
-    if (!parcel) return;
+  
+// Common handler for parcel actions
+async function handleAction(
+  action: string,
+  successMessage: string,
+  extraData: Record<string, string> = {}
+) {
+  try {
+    setActionLoading(true);
 
-    const confirmed = window.confirm(
-      `Are you sure you want to perform: ${action}?`
+    await api.post(
+      `/api/operator/parcels/${parcelId}/${action}`,
+      extraData
     );
 
-    if (!confirmed) return;
+    toast.success(successMessage);
 
-    try {
-      setActionLoading(true);
-
-      await api.post(
-        `/api/operator/parcels/${parcel._id}/${action}`,
-        body || {}
+    // Load the latest parcel information
+    await getParcelDetails();
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      toast.error(
+        error.response?.data?.message || "Action failed"
       );
-
-      toast.success(successMessage);
-
-      // Fetch updated parcel information
-      await getParcelDetails();
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        toast.error(
-          error.response?.data?.message || "Action failed"
-        );
-      } else {
-        toast.error("Something went wrong");
-      }
-    } finally {
-      setActionLoading(false);
+    } else {
+      toast.error("Something went wrong");
     }
-  };
+  } finally {
+    setActionLoading(false);
+  }
+}
 
-  // 8. Fail delivery needs a reason
-  const handleFailDelivery = () => {
-    const reason = window.prompt("Enter delivery failure reason:");
+// Receive parcel
+function handleReceive() {
+  handleAction(
+    "receive",
+    "Parcel received successfully"
+  );
+}
 
-    if (!reason || reason.trim().length < 3) {
-      toast.error("Please enter a reason of at least 3 characters");
-      return;
-    }
+// Dispatch parcel
+function handleDispatch() {
+  handleAction(
+    "dispatch",
+    "Parcel dispatched successfully"
+  );
+}
 
-    handleAction(
-      "fail",
-      "Delivery marked as failed",
-      { reason: reason.trim() }
+// Fail delivery needs a reason
+function handleFailDelivery() {
+  const reason = window.prompt(
+    "Enter delivery failure reason:"
+  );
+
+  if (!reason || reason.trim().length < 3) {
+    toast.error(
+      "Please enter a reason of at least 3 characters"
     );
-  };
-
-  if (isPending || loading) {
-    return (
-      <div className="p-10 text-center">
-        Loading parcel details...
-      </div>
-    );
+    return;
   }
 
-  if (!parcel) {
-    return (
-      <div className="space-y-4 p-5">
-        <p className="text-center text-red-600">
-          Parcel not found.
-        </p>
+  handleAction(
+    "fail",
+    "Delivery marked as failed",
+    { reason: reason.trim() }
+  );
+}
+if (isPending || loading) {
+  return <div className="p-10 text-center">Loading parcel...</div>;
+}
 
-        <Button onClick={() => router.back()}>
-          Go Back
-        </Button>
-      </div>
-    );
-  }
+if (!parcel) {
+  return (
+    <div className="p-10 text-center">
+      <p>Parcel not found.</p>
+      <Button className="mt-4" onClick={() => router.back()}>
+        Go Back
+      </Button>
+    </div>
+  );
+}
 
-  // 9. Available actions depend on parcel status
-  const status = parcel.status;
+const status = parcel.status;
 
   return (
     <div className="space-y-6">
@@ -400,9 +404,7 @@ useEffect(() => {
           {status === "BOOKED" && (
             <Button
               disabled={actionLoading}
-              onClick={() =>
-                handleAction("receive", "Parcel received at origin branch")
-              }
+              onClick={handleReceive}
             >
               Receive Parcel
             </Button>
