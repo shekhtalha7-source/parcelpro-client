@@ -35,7 +35,7 @@ export default function HomePage() {
 
           <div className="flex flex-wrap justify-center gap-3">
             <Button  size="lg">
-              <Link href="/customer/book">Book a parcel</Link>
+              <Link href="/dashboard/customer/book">Book a parcel</Link>
             </Button>
             <Button  size="lg" variant="outline">
               <Link href="/fee-calculator">Check delivery fee</Link>
