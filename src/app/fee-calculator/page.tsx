@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
+import Link from "next/link";
 
 // Backend থেকে যে branch আসে তার আকার
 type Branch = { _id: string; code: string; name: string; district: string };
@@ -71,6 +72,12 @@ export default function FeeCalculatorPage() {
   return (
     <div className="min-h-screen bg-slate-50 p-6 md:p-10">
       <div className="max-w-xl mx-auto space-y-6">
+        <Link
+  href="/dashboard/admin"
+  className="mb-4 inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:bg-slate-100"
+>
+  ← Back to Dashboard
+</Link>
         <h1 className="text-2xl font-bold">Delivery Fee Calculator</h1>
 
         <Card>
