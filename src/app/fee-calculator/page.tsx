@@ -30,8 +30,8 @@ export default function FeeCalculatorPage() {
   const [fee, setFee] = useState<Fee | null>(null); // হিসাবের ফল (শুরুতে কিছু নেই)
   const [error, setError] = useState(""); // error বার্তা
   const [loading, setLoading] = useState(false); // হিসাব চলছে কিনা
-
-  // পেজ প্রথমবার খুললে একবার branch-এর তালিকা আনো
+  
+  
   useEffect(() => {
     api
       .get("/api/branches")
@@ -80,10 +80,10 @@ export default function FeeCalculatorPage() {
 </Link>
         <h1 className="text-2xl font-bold">Delivery Fee Calculator</h1>
 
-        <Card>
           <CardHeader>
             <CardTitle>Calculate your fee</CardTitle>
           </CardHeader>
+          <Card>
           <CardContent>
             <form onSubmit={calculate} className="space-y-4">
               <div>
