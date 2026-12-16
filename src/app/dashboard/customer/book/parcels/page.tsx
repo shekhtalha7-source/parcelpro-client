@@ -114,7 +114,7 @@ export default function MyParcelsPage() {
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold">My parcels</h1>
 
-          <Link href="/customer/book">
+          <Link href="/dashboard/customer/book">
             <Button>+ Book new</Button>
           </Link>
         </div>
@@ -164,7 +164,7 @@ export default function MyParcelsPage() {
             {parcels.map((p) => (
               <Link
                 key={p._id}
-                href={`/customer/parcels/${p._id}`}
+                href={`/dashboard/customer/parcels/${p._id}`}
                 className="block"
               >
                 <Card className="hover:bg-slate-100">
