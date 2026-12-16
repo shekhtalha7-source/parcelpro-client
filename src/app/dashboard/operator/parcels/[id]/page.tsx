@@ -209,6 +209,30 @@ function handleDispatch() {
   );
 }
 
+//  Out for Delivery
+
+function handleOutForDelivery() {
+  handleAction(
+    "out-for-delivery",
+    "Parcel is now out for delivery"
+  );
+}
+// Deleverd
+function handleDeliver() {
+  const confirmed = window.confirm(
+    "Are you sure this parcel has been delivered and payment collected if COD?"
+  );
+
+  if (!confirmed) return;
+
+  handleAction(
+    "deliver",
+    "Parcel delivered successfully"
+  );
+}
+
+
+
 // Fail delivery needs a reason
 function handleFailDelivery() {
   const reason = window.prompt(
@@ -401,22 +425,20 @@ const status = parcel.status;
 
         <CardContent className="flex flex-wrap gap-3">
 
-          {status === "BOOKED" && (
-            <Button
-              disabled={actionLoading}
-              onClick={handleReceive}
-            >
-              Receive Parcel
-            </Button>
-          )}
+         {(status === "BOOKED" || status === "IN_TRANSIT") && (
+  <Button
+    onClick={handleReceive}
+    disabled={actionLoading}
+  >
+    {actionLoading ? "Receiving..." : "Receive Parcel"}  Receive Parcel
+  </Button>
+)}
 
           {status === "RECEIVED_AT_ORIGIN" && (
             <Button
               disabled={actionLoading}
-              onClick={() =>
-                handleAction("dispatch", "Parcel dispatched successfully")
-              }
-            >
+              onClick={handleDispatch}
+            > {actionLoading ? "Dispatching..." : "Dispatch Parcel"}
               Dispatch Parcel
             </Button>
           )}
@@ -432,27 +454,29 @@ const status = parcel.status;
             </Button>
           )}
 
-          {status === "RECEIVED_AT_DESTINATION" && (
-            <Button
-              disabled={actionLoading}
-              onClick={() =>
-                handleAction("out-for-delivery", "Parcel is out for delivery")
-              }
-            >
-              Out for Delivery
-            </Button>
-          )}
+          
+{status === "RECEIVED_AT_DESTINATION" && (
+  <Button
+    onClick={handleOutForDelivery}
+    disabled={actionLoading}
+  >
+    {actionLoading
+      ? "Processing..."
+      : "Out for Delivery"} Out for Delivery
+  </Button>
+)}
 
-          {status === "OUT_FOR_DELIVERY" && (
-            <>
-              <Button
-                disabled={actionLoading}
-                onClick={() =>
-                  handleAction("deliver", "Parcel delivered successfully")
-                }
-              >
-                Deliver Parcel
-              </Button>
+
+         {status === "OUT_FOR_DELIVERY" && (
+          <>
+  <Button
+    onClick={handleDeliver}
+    disabled={actionLoading}
+  >
+    {actionLoading
+      ? "Delivering..."
+      : "Deliver Parcel"}Deliver Parcel
+  </Button>
 
               <Button
                 variant="destructive"
