@@ -1,152 +1,109 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import axios from "axios";
-import { toast } from "sonner";
 
-import { authClient } from "@/lib/auth-client";
 import api from "@/lib/api";
+import { useRequireRole } from "@/lib/useRequireRole";
 
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
-// Backend response data structure
-interface DashboardStats {
+type DashboardCounters = {
+  booked: number;
   atBranch: number;
   incoming: number;
   outForDelivery: number;
-  failed: number;
-}
-
-interface DashboardResponse {
-  success: boolean;
-  message: string;
-  stats: DashboardStats;
-  lastUpdatedAt: string;
-}
+};
 
 export default function OperatorDashboardPage() {
-  const router = useRouter();
+  useRequireRole("operator");
 
-  // 1. Get logged-in user session
-  const { data: session, isPending } = authClient.useSession();
-
-  // 2. Store statistics
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-
-  // 3. Loading state
+  const [counters, setCounters] = useState<DashboardCounters>({
+    booked: 0,
+    atBranch: 0,
+    incoming: 0,
+    outForDelivery: 0,
+  });
   const [loading, setLoading] = useState(true);
-
-  // 4. Refresh trigger
+  const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // 5. Check login and role
+  // Runs on page open, and again every time refreshKey changes
   useEffect(() => {
-    if (isPending) return;
+    let cancelled = false;
 
-    if (!session) {
-      router.replace("/login");
-      return;
-    }
-
-    if (session.user.role !== "operator") {
-      router.replace("/dashboard");
-    }
-  }, [session, isPending, router]);
-
-  // 6. Fetch dashboard statistics
-  useEffect(() => {
-    if (
-      isPending ||
-      !session ||
-      session.user.role !== "operator"
-    ) {
-      return;
-    }
-
-    const getDashboardStats = async () => {
+    async function loadDashboard() {
       try {
-        setLoading(true);
-
-        const response = await api.get<DashboardResponse>(
-          "/api/operator/parcels/dashboard-stats"
+        const res = await api.get<DashboardCounters>("/api/operator/dashboard");
+        if (cancelled) return;
+        setCounters(res.data);
+        setError("");
+      } catch (err) {
+        if (cancelled) return;
+        setError(
+          axios.isAxiosError(err)
+            ? err.response?.data?.message || "Failed to load dashboard"
+            : "Failed to load dashboard"
         );
-
-        setStats(response.data.stats);
-      } catch (error) {
-        if (axios.isAxiosError(error)) {
-          toast.error(
-            error.response?.data?.message ||
-              "Failed to load dashboard"
-          );
-        } else {
-          toast.error("Something went wrong");
-        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
+    }
+
+    loadDashboard();
+
+    return () => {
+      cancelled = true;
     };
+  }, [refreshKey]);
 
-    getDashboardStats();
-  }, [session, isPending, refreshKey]);
-
-  // 7. Refresh only dashboard data
-  const handleRefresh = () => {
-    setRefreshKey((previous) => previous + 1);
-  };
-
-  // 8. Loading screen
-  if (isPending || !session || session.user.role !== "operator") {
-    return (
-      <div className="p-10 text-center">
-        Loading Operator Dashboard...
-      </div>
-    );
+  // Refresh button: show loading, then trigger the effect again
+  function handleRefresh() {
+    setLoading(true);
+    setRefreshKey((key) => key + 1);
   }
 
-  // 9. Dashboard cards
-  const cards = [
+  const dashboardItems = [
     {
-      title: "At Branch",
-      value: stats?.atBranch,
-      description: "Parcels currently at your branch",
+      title: "Booked Parcels",
+      value: counters.booked,
+      description: "Parcels waiting at your origin branch",
+      href: "/dashboard/operator/parcels?view=booked",
     },
     {
-      title: "Incoming",
-      value: stats?.incoming,
-      description: "Parcels coming to your branch",
+      title: "At My Branch",
+      value: counters.atBranch,
+      description: "Parcels currently at your branch",
+      href: "/dashboard/operator/parcels?view=at-branch",
+    },
+    {
+      title: "Incoming Parcels",
+      value: counters.incoming,
+      description: "Parcels coming to your destination branch",
+      href: "/dashboard/operator/parcels?view=incoming",
     },
     {
       title: "Out for Delivery",
-      value: stats?.outForDelivery,
-      description: "Parcels out for delivery",
-    },
-    {
-      title: "Failed",
-      value: stats?.failed,
-      description: "Failed delivery parcels",
+      value: counters.outForDelivery,
+      description: "Parcels waiting for final delivery",
+      href: "/dashboard/operator/parcels?view=destined",
     },
   ];
 
   return (
-    <div className="space-y-8">
-
-      {/* Dashboard heading */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold">
-            Operator Dashboard
-          </h1>
-
-          <p className="mt-2 text-sm text-slate-500">
-            Welcome back, {session.user.name}
+          <h1 className="text-2xl font-bold">Operator Dashboard</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage parcels assigned to your branch.
           </p>
         </div>
 
@@ -155,52 +112,49 @@ export default function OperatorDashboardPage() {
         </Button>
       </div>
 
-      {/* Statistics cards */}
-      <section>
-        <h2 className="mb-4 text-xl font-semibold">
-          Parcel Statistics
-        </h2>
+      {error && <p className="text-sm text-red-600">{error}</p>}
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {cards.map((card) => (
-            <Card key={card.title}>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {dashboardItems.map((item) => (
+          <Link href={item.href} key={item.title}>
+            <Card className="h-full transition hover:shadow-md">
               <CardHeader>
-                <CardTitle className="text-sm text-slate-500">
-                  {card.title}
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  {item.title}
                 </CardTitle>
               </CardHeader>
 
               <CardContent>
                 <p className="text-3xl font-bold">
-                  {loading ? "..." : card.value ?? 0}
+                  {loading ? "..." : item.value}
                 </p>
-
-                <p className="mt-2 text-xs text-slate-500">
-                  {card.description}
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {item.description}
                 </p>
               </CardContent>
             </Card>
-          ))}
-        </div>
-      </section>
+          </Link>
+        ))}
+      </div>
 
-      {/* Dashboard information */}
       <Card>
         <CardHeader>
-          <CardTitle>Dashboard Information</CardTitle>
+          <CardTitle>Parcel Management</CardTitle>
         </CardHeader>
 
-        <CardContent>
-          <p className="text-sm text-slate-600">
-            Dashboard statistics are fetched from the ParcelPro backend.
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Open your branch parcel list to receive, dispatch, and update
+            parcel delivery status.
           </p>
 
-          <p className="mt-2 text-sm text-slate-500">
-            Data source: MongoDB
-          </p>
+          <Button >
+            <Link href="/dashboard/operator/parcels?view=at-branch">
+              View Branch Parcels
+            </Link>
+          </Button>
         </CardContent>
       </Card>
-
     </div>
   );
 }

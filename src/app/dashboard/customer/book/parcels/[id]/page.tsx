@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { useRequireRole } from "@/lib/useRequireRole";
-import StatusBadge from "../../../../components/parcels/StatusBadge";
+import StatusBadge from "../../../../../components/parcels/StatusBadge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
