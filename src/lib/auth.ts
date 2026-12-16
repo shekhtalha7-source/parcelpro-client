@@ -14,13 +14,13 @@ const db = client.db();
 
 
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
+  baseURL: process.env.BETTER_AUTH_URL || "https://parcelpro-client-five.vercel.app",
   
   
   
   
   trustedOrigins: [
-    "http://localhost:3000",
+   "https://parcelpro-client-five.vercel.app",
     ...(process.env.BETTER_AUTH_URL
       ? [process.env.BETTER_AUTH_URL.replace(/\/$/, "")]
       : []),
@@ -33,9 +33,8 @@ export const auth = betterAuth({
 
   sendResetPassword: async ({ user, url }) => {
     if (process.env.NODE_ENV === "development") {
-      console.log("Password reset link:");
-      console.log(`Email: ${user.email}`);
-      console.log(url);
+       console.log("Password reset link for:", user.email);
+    console.log(url);
     }
   },
 },
