@@ -143,7 +143,7 @@ function ParcelDetailContent() {
       <div className="p-10 text-center space-y-3">
         <div>Parcel not found.</div>
 
-        <Link href="/customer/parcels">
+        <Link href="/dashboard/customer/parcels">
           <Button variant="outline">Back to my parcels</Button>
         </Link>
       </div>
@@ -154,7 +154,7 @@ function ParcelDetailContent() {
     <div className="min-h-screen bg-slate-50 p-6 md:p-10">
       <div className="max-w-2xl mx-auto space-y-6">
         {/* Back link */}
-        <Link href="/customer/parcels" className="text-sm text-slate-500">
+        <Link href="/dashboard/customer/parcels" className="text-sm text-slate-500">
           ← My parcels
         </Link>
 

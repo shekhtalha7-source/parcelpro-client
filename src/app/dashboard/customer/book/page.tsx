@@ -122,8 +122,8 @@ export default function BookParcelPage() {
               <div className="text-sm">Delivery charge: ৳{booked.deliveryCharge}</div>
               {booked.codAmountDue > 0 && <div className="text-sm">Receiver pays on delivery: ৳{booked.codAmountDue}</div>}
               <div className="flex gap-2 pt-2">
-                <Link href={`/customer/parcels/${booked._id}`}><Button>View parcel</Button></Link>
-                <Link href="/customer/parcels"><Button variant="outline">My parcels</Button></Link>
+                <Link href={`/dashboard/customer/parcels/${booked._id}`}><Button>View parcel</Button></Link>
+                <Link href="/dashboard/customer/parcels"><Button variant="outline">My parcels</Button></Link>
               </div>
             </CardContent>
           </Card>
