@@ -231,6 +231,20 @@ function handleDeliver() {
   );
 }
 
+// Retry
+function handleRetry() {
+  const confirmed = window.confirm(
+    "Do you want to retry delivery for this parcel?"
+  );
+
+  if (!confirmed) return;
+
+  handleAction(
+    "retry",
+    "Parcel sent for delivery again"
+  );
+}
+
 
 
 // Fail delivery needs a reason
@@ -488,20 +502,18 @@ const status = parcel.status;
             </>
           )}
 
-          {status === "FAILED" && (
-            <Button
-              disabled={actionLoading}
-              onClick={() =>
-                handleAction(
-                  "retry-delivery",
-                  "Parcel sent for delivery again",
-                  { note: "Delivery retry started" }
-                )
-              }
-            >
-              Retry Delivery
-            </Button>
-          )}
+         
+{status === "FAILED" && (
+  <Button
+    onClick={handleRetry}
+    disabled={actionLoading}
+  >
+    {actionLoading
+      ? "Retrying..."
+      : "Retry Delivery"}  Retry Delivery
+  </Button>
+)}
+
 
           {actionLoading && (
             <p className="w-full text-sm text-slate-500">
