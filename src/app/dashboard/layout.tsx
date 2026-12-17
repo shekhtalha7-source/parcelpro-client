@@ -114,6 +114,11 @@ function DashboardShell({ children }: DashboardLayoutProps) {
   href: "/dashboard/admin/parcels",
   roles: ["admin"],
 },
+{
+  title: "Admin Management",
+  href: "/dashboard/admin/admins",
+  roles: ["admin"],
+},
   ];
 
   const visibleMenuItems = role
