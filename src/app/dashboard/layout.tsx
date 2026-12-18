@@ -117,13 +117,22 @@ function DashboardShell({ children }: DashboardLayoutProps) {
 {
   title: "Admin Management",
   href: "/dashboard/admin/admins",
-  roles: ["owner"],
+  roles: ["admin", "owner"],
+  ownerOnly: true,
 },
   ];
 
-  const visibleMenuItems = role
-    ? menuItems.filter((item) => item.roles.includes(role))
-    : [];
+ const isOwner =
+  role === "owner" ||
+  (session.user as { isOwner?: boolean }).isOwner === true;
+
+const visibleMenuItems = role
+  ? menuItems.filter((item) => {
+      if (!item.roles.includes(role)) return false;
+      if ("ownerOnly" in item && item.ownerOnly) return isOwner;
+      return true;
+    })
+  : [];
 
   return (
     <div className="min-h-screen bg-slate-100">
