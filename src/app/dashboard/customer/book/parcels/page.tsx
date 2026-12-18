@@ -10,12 +10,15 @@ import StatusBadge from "../../../../components/parcels/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import axios from "axios";
+import { authClient } from "@/lib/auth-client";
 
 // Parcel data structure
 type Parcel = {
   _id: string;
   trackingId: string;
   status: string;
+  paymentType: "PREPAID" | "COD"; // Add this
   paymentStatus: string;
   deliveryCharge: number;
   receiver: { name: string; area?: string };
@@ -40,6 +43,14 @@ export default function MyParcelsPage() {
   // Customer protection
   const { ready } = useRequireRole("customer");
 
+   // লগইন করা customer এর তথ্য
+  const { data: session } = authClient.useSession();
+  const user = session?.user as
+    | { name?: string; email?: string; phone?: string }
+    | undefined;
+
+  
+  
   // States
   const [parcels, setParcels] = useState<Parcel[]>([]);
   const [page, setPage] = useState(1);
@@ -48,7 +59,50 @@ export default function MyParcelsPage() {
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
+  const [payingId, setPayingId] = useState<string | null>(null);
 
+  // Start online payment for a parcel
+const handlePay = async (parcel: Parcel) => {
+  // 1. Stop double clicks
+  if (payingId) return;
+
+  // 2. Make sure we have real customer details
+  if (!user?.name || !user?.email || !user?.phone) {
+    toast.error("Please complete your profile (name, email, phone) first");
+    return;
+  }
+
+  try {
+    setPayingId(parcel._id);
+
+    // 3. Send real data. The backend takes the amount from the database.
+    const res = await api.post("/api/payments/initiate", {
+      parcelId: parcel._id,
+      customerName: user.name,
+      customerEmail: user.email,
+      customerPhone: user.phone,
+     customerAddress:
+    parcel.receiver.area || parcel.originBranchId?.name || "Bangladesh",
+  customerCity: parcel.originBranchId?.name || "Dhaka"
+    });
+
+    // 4. Go to the SSLCommerz payment page
+    if (res.data.success && res.data.paymentUrl) {
+      window.location.assign(res.data.paymentUrl);
+      return; // keep the button disabled while the browser redirects
+    }
+
+    toast.error(res.data.message || "Could not start payment");
+    setPayingId(null);
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : undefined;
+
+    toast.error(message || "Payment initiation failed");
+    setPayingId(null);
+  }
+};
   // Load parcels from backend
   useEffect(() => {
     if (!ready) return;
@@ -184,6 +238,21 @@ export default function MyParcelsPage() {
                     </div>
 
                     <StatusBadge status={p.status} />
+                    {/* Payment button for unpaid PREPAID parcels */}
+{p.paymentType === "PREPAID" &&
+ p.paymentStatus === "UNPAID" &&
+ p.status !== "CANCELLED" && (
+  <Button
+    size="sm"
+    onClick={(e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      handlePay(p);
+    }}
+  >
+     {payingId === p._id ? "Redirecting..." : "Pay Now"}
+  </Button>
+)}
                   </CardContent>
                 </Card>
               </Link>

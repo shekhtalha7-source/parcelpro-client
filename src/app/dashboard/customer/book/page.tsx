@@ -88,7 +88,7 @@ export default function BookParcelPage() {
       const body: Record<string, unknown> = {
         originBranchId: originId,
         destinationBranchId: destId,
-        sender,
+        sender :{...sender,city: {type: String,required: true,trim: true}},
         receiver: { ...receiver, area: receiver.area || undefined },
         weightKg: Number(weight),
         description: description || undefined,
@@ -106,7 +106,7 @@ export default function BookParcelPage() {
       setSubmitting(false);
     }
   }
-
+ 
   if (!ready) return <div className="p-10 text-center">Loading...</div>;
 
   // success screen
