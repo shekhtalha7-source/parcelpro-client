@@ -88,7 +88,7 @@ export default function BookParcelPage() {
       const body: Record<string, unknown> = {
         originBranchId: originId,
         destinationBranchId: destId,
-        sender :{...sender,city: {type: String,required: true,trim: true}},
+        sender ,
         receiver: { ...receiver, area: receiver.area || undefined },
         weightKg: Number(weight),
         description: description || undefined,
@@ -100,9 +100,9 @@ export default function BookParcelPage() {
       const res = await api.post("/api/parcels", body);
       setBooked(res.data.parcel);
       toast.success("Parcel booked!");
-    } catch {
-      toast.error("Could not load branches");
-    }finally {
+   } catch {
+  toast.error("Could not load branches");
+}finally {
       setSubmitting(false);
     }
   }
