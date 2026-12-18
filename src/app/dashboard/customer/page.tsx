@@ -2,5 +2,5 @@
 import { redirect } from "next/navigation";
 
 export default function CustomerPage() {
-  redirect("/dashboard/customer/parcels");
+  redirect("/dashboard/customer");
 }

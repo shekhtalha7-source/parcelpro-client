@@ -3,9 +3,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import axios from "axios";
 
 import api from "@/lib/api";
+
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -13,7 +14,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import axios from "axios";
 
 type PaymentStatus =
   | "success"
@@ -22,65 +22,85 @@ type PaymentStatus =
   | "pending";
 
 export default function PaymentPage() {
-  const searchParams = useSearchParams();
-
-  const status = searchParams.get("status") as PaymentStatus | null;
-  const tranId = searchParams.get("tranId");
+  const [status, setStatus] = useState<PaymentStatus | null>(null);
+  const [tranId, setTranId] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [verified, setVerified] = useState(false);
+  const [verificationError, setVerificationError] = useState(false);
   const [message, setMessage] = useState("");
 
-  // Verify successful or pending payments with our backend.
+  // Read payment information from the URL.
   useEffect(() => {
     async function checkPayment() {
-      if (status !== "success" && status !== "pending") {
-        setLoading(false);
-        return;
+      const params = new URLSearchParams(window.location.search);
+
+      const urlStatus = params.get("status");
+      const urlTranId = params.get("tranId");
+
+      const validStatuses: PaymentStatus[] = [
+        "success",
+        "failed",
+        "cancelled",
+        "pending",
+      ];
+
+      if (urlStatus && validStatuses.includes(urlStatus as PaymentStatus)) {
+        setStatus(urlStatus as PaymentStatus);
       }
 
-      if (!tranId) {
+      if (!urlTranId) {
         setMessage("Transaction ID is missing.");
         setLoading(false);
         return;
       }
 
+      setTranId(urlTranId);
+
       try {
+        // Always ask our backend for the real payment status.
         const res = await api.get(
-          `/api/payments/${encodeURIComponent(tranId)}/status`
+          `/api/payments/${encodeURIComponent(urlTranId)}/status`
         );
 
-        setVerified(res.data.payment.status === "PAID");
+        const paymentStatus = res.data.payment.status;
 
-        if (res.data.payment.status !== "PAID") {
-          setMessage("Payment is not confirmed yet.");
+        if (paymentStatus === "PAID") {
+          setVerified(true);
+          setMessage("Your payment has been verified successfully.");
+        } else {
+          setMessage("Payment has not been confirmed yet.");
         }
-     } catch (error) {
-  const message = axios.isAxiosError(error)
-    ? error.response?.data?.message
-    : undefined;
+      } catch (error) {
+        const errorMessage = axios.isAxiosError(error)
+          ? error.response?.data?.message
+          : undefined;
 
-  setMessage(message || "Could not verify payment.");
-} finally {
-  setLoading(false);
-}
+        setVerificationError(true);
+        setMessage(errorMessage || "Could not verify payment.");
+      } finally {
+        setLoading(false);
+      }
     }
 
     checkPayment();
- }, [status, tranId]);
+  }, []);
 
   let title = "Payment Result";
   let description = message;
-  
+
   if (loading) {
     title = "Checking Payment...";
     description = "Please wait while we verify your payment.";
   } else if (verified) {
     title = "Payment Successful";
     description = "Your payment has been verified successfully.";
+  } else if (verificationError) {
+    title = "Could Not Verify Payment";
+    description = message;
   } else if (status === "failed") {
     title = "Payment Failed";
-    description = "Your payment could not be completed.";
+    description = "The payment gateway returned a failed result.";
   } else if (status === "cancelled") {
     title = "Payment Cancelled";
     description = "You cancelled the payment process.";
@@ -89,7 +109,7 @@ export default function PaymentPage() {
     description = message || "Your payment is waiting for confirmation.";
   } else if (status === "success") {
     title = "Payment Not Confirmed";
-    description = message || "Payment verification failed.";
+    description = message || "Payment verification is not complete.";
   } else {
     title = "Invalid Payment Request";
     description = "Payment information is missing or invalid.";
@@ -113,7 +133,7 @@ export default function PaymentPage() {
             </p>
           )}
 
-          {!loading && status === "pending" && !verified && (
+          {!loading && !verified && tranId && (
             <Button
               variant="outline"
               className="w-full"

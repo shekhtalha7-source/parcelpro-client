@@ -1,12 +1,17 @@
+
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
+
 import api from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
 import { useRequireRole } from "@/lib/useRequireRole";
+
 import StatusBadge from "../../../../../components/parcels/StatusBadge";
+
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -33,24 +38,27 @@ type ParcelDetail = {
   codAmountDue: number;
   weightKg: number;
   description?: string;
+
   sender: {
     name: string;
     phone: string;
     address: string;
+    city: string;
   };
+
   receiver: {
     name: string;
     phone: string;
     address: string;
     area?: string;
   };
+
   originBranchId: Branch;
   destinationBranchId: Branch;
   currentBranchId: Branch;
   estimatedDeliveryDate?: string;
 };
 
-// Tracking timeline information
 type EventItem = {
   _id: string;
   status: string;
@@ -58,12 +66,14 @@ type EventItem = {
   createdAt: string;
 };
 
-// The real page content. It uses useParams(), so it must live inside <Suspense>.
 function ParcelDetailContent() {
-  // Only customers can access this page
+  // Customer role protection
   const { ready } = useRequireRole("customer");
 
-  // Get parcel ID from URL
+  // Logged-in customer session
+  const { data: session } = authClient.useSession();
+
+  // Parcel ID from URL
   const { id } = useParams<{ id: string }>();
 
   // States
@@ -72,9 +82,10 @@ function ParcelDetailContent() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [refresh, setRefresh] = useState(0);
 
-  // Load parcel details from backend
+  // Load parcel details
   useEffect(() => {
     if (!ready) return;
 
@@ -107,6 +118,54 @@ function ParcelDetailContent() {
     };
   }, [ready, id, refresh]);
 
+  // Start SSLCommerz payment
+  async function handlePayment() {
+    if (!parcel) return;
+
+    const customerEmail = session?.user?.email;
+
+    if (!customerEmail) {
+      toast.error("Customer email not found. Please login again.");
+      return;
+    }
+
+    if (!parcel.sender.city) {
+      toast.error("Sender city is missing. Please update parcel information.");
+      return;
+    }
+
+    setPaying(true);
+
+    try {
+      // Send customer and parcel information to backend
+      const res = await api.post("/api/payments/initiate", {
+        parcelId: parcel._id,
+
+        customerName: parcel.sender.name,
+        customerEmail,
+        customerPhone: parcel.sender.phone,
+        customerAddress: parcel.sender.address,
+        customerCity: parcel.sender.city,
+      });
+
+      // Backend returns SSLCommerz payment URL
+      const paymentUrl = res.data.paymentUrl;
+
+      if (!paymentUrl) {
+        throw new Error("Payment URL was not received");
+      }
+
+      toast.success("Redirecting to payment gateway...");
+
+      // Send customer to SSLCommerz
+      window.location.assign(paymentUrl);
+    } catch (error) {
+      console.error("Payment initiation error:", error);
+      toast.error("Could not start payment. Please try again.");
+      setPaying(false);
+    }
+  }
+
   // Cancel parcel
   async function cancel() {
     const confirmed = window.confirm(
@@ -122,7 +181,6 @@ function ParcelDetailContent() {
 
       toast.success("Parcel cancelled");
 
-      // Reload parcel details and timeline
       setLoading(true);
       setRefresh((previous) => previous + 1);
     } catch {
@@ -132,12 +190,12 @@ function ParcelDetailContent() {
     }
   }
 
-  // Loading screen
+  // Loading
   if (!ready || loading) {
     return <div className="p-10 text-center">Loading...</div>;
   }
 
-  // Not found screen
+  // Not found
   if (notFound || !parcel) {
     return (
       <div className="p-10 text-center space-y-3">
@@ -153,8 +211,12 @@ function ParcelDetailContent() {
   return (
     <div className="min-h-screen bg-slate-50 p-6 md:p-10">
       <div className="max-w-2xl mx-auto space-y-6">
+
         {/* Back link */}
-        <Link href="/dashboard/customer/parcels" className="text-sm text-slate-500">
+        <Link
+          href="/dashboard/customer/parcels"
+          className="text-sm text-slate-500"
+        >
           ← My parcels
         </Link>
 
@@ -162,19 +224,23 @@ function ParcelDetailContent() {
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between gap-3">
-              <CardTitle className="font-mono">{parcel.trackingId}</CardTitle>
+              <CardTitle className="font-mono">
+                {parcel.trackingId}
+              </CardTitle>
 
               <StatusBadge status={parcel.status} />
             </div>
           </CardHeader>
 
-          <CardContent className="space-y-2 text-sm">
+          <CardContent className="space-y-3 text-sm">
             <div>
               Route: {parcel.originBranchId?.name} →{" "}
               {parcel.destinationBranchId?.name}
             </div>
 
-            <div>Now at: {parcel.currentBranchId?.name || "Not updated"}</div>
+            <div>
+              Now at: {parcel.currentBranchId?.name || "Not updated"}
+            </div>
 
             <div>
               Weight: {parcel.weightKg} kg
@@ -188,18 +254,54 @@ function ParcelDetailContent() {
               {parcel.paymentStatus.replaceAll("_", " ")})
             </div>
 
+            {/* Pay Now: only unpaid PREPAID parcels */}
+            {parcel.paymentType === "PREPAID" &&
+              parcel.paymentStatus === "UNPAID" && (
+                <div className="rounded-lg border bg-white p-4 space-y-3">
+                  <div>
+                    <p className="font-semibold">
+                      Online Payment
+                    </p>
+
+                    <p className="text-slate-500">
+                      Pay your delivery charge securely through SSLCommerz.
+                    </p>
+                  </div>
+
+                  <Button
+                    className="w-full"
+                    onClick={handlePayment}
+                    disabled={paying}
+                  >
+                    {paying
+                      ? "Connecting to payment gateway..."
+                      : `Pay Now ৳${parcel.deliveryCharge}`}
+                  </Button>
+                </div>
+              )}
+
+            {parcel.paymentStatus === "PAID" && (
+              <p className="font-medium text-green-700">
+                Payment completed successfully.
+              </p>
+            )}
+
             {parcel.paymentType === "COD" && (
-              <div>Receiver pays on delivery: ৳{parcel.codAmountDue}</div>
+              <div>
+                Receiver pays on delivery: ৳{parcel.codAmountDue}
+              </div>
             )}
 
             {parcel.estimatedDeliveryDate && (
               <div>
                 Estimated delivery:{" "}
-                {new Date(parcel.estimatedDeliveryDate).toLocaleDateString()}
+                {new Date(
+                  parcel.estimatedDeliveryDate
+                ).toLocaleDateString()}
               </div>
             )}
 
-            {/* Cancel only when status is BOOKED */}
+            {/* Cancel only when BOOKED */}
             {parcel.status === "BOOKED" && (
               <Button
                 variant="destructive"
@@ -224,6 +326,7 @@ function ParcelDetailContent() {
               <div>{parcel.sender.name}</div>
               <div>{parcel.sender.phone}</div>
               <div>{parcel.sender.address}</div>
+              <div>{parcel.sender.city}</div>
             </CardContent>
           </Card>
 
@@ -236,7 +339,10 @@ function ParcelDetailContent() {
               <div>{parcel.receiver.name}</div>
               <div>{parcel.receiver.phone}</div>
               <div>{parcel.receiver.address}</div>
-              {parcel.receiver.area && <div>{parcel.receiver.area}</div>}
+
+              {parcel.receiver.area && (
+                <div>{parcel.receiver.area}</div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -249,7 +355,9 @@ function ParcelDetailContent() {
 
           <CardContent>
             {events.length === 0 ? (
-              <p className="text-sm text-slate-500">No tracking events yet.</p>
+              <p className="text-sm text-slate-500">
+                No tracking events yet.
+              </p>
             ) : (
               <ol className="space-y-4 border-l-2 border-slate-200 pl-4">
                 {events.map((ev) => (
@@ -260,7 +368,9 @@ function ParcelDetailContent() {
                       {ev.status.replaceAll("_", " ")}
                     </div>
 
-                    <div className="text-sm text-slate-600">{ev.note}</div>
+                    <div className="text-sm text-slate-600">
+                      {ev.note}
+                    </div>
 
                     <div className="text-xs text-slate-400">
                       {new Date(ev.createdAt).toLocaleString()}
@@ -276,7 +386,7 @@ function ParcelDetailContent() {
   );
 }
 
-// The exported page is just the Suspense wrapper, which fixes the build error.
+// Suspense wrapper
 export default function ParcelDetailPage() {
   return (
     <Suspense fallback={<div className="p-10 text-center">Loading...</div>}>
