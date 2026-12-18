@@ -117,7 +117,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
 {
   title: "Admin Management",
   href: "/dashboard/admin/admins",
-  roles: ["admin"],
+  roles: ["owner"],
 },
   ];
 
