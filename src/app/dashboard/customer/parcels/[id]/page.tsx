@@ -10,7 +10,7 @@ import api from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { useRequireRole } from "@/lib/useRequireRole";
 
-import StatusBadge from "../../../../../components/parcels/StatusBadge";
+import StatusBadge from "../../../../components/parcels/StatusBadge";
 
 import { Button } from "@/components/ui/button";
 import {
