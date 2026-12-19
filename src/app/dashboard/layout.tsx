@@ -71,7 +71,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
     },
     {
       title: "Customer Dashboard",
-      href: "/dashboard/customer/parcels",
+      href: "/dashboard/customer",
       roles: ["customer"],
     },
     {
