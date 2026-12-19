@@ -43,7 +43,7 @@ type ParcelDetail = {
     name: string;
     phone: string;
     address: string;
-    city: string;
+   
   };
 
   receiver: {
@@ -129,10 +129,7 @@ function ParcelDetailContent() {
       return;
     }
 
-    if (!parcel.sender.city) {
-      toast.error("Sender city is missing. Please update parcel information.");
-      return;
-    }
+    
 
     setPaying(true);
 
@@ -145,7 +142,7 @@ function ParcelDetailContent() {
         customerEmail,
         customerPhone: parcel.sender.phone,
         customerAddress: parcel.sender.address,
-        customerCity: parcel.sender.city,
+      
       });
 
       // Backend returns SSLCommerz payment URL
@@ -326,7 +323,7 @@ function ParcelDetailContent() {
               <div>{parcel.sender.name}</div>
               <div>{parcel.sender.phone}</div>
               <div>{parcel.sender.address}</div>
-              <div>{parcel.sender.city}</div>
+            
             </CardContent>
           </Card>
 
